@@ -2,7 +2,7 @@
 
 **Midterm project.** A small personal agent that lives on a server, built to show how the pieces of an always-on agent fit together: an **inbox**, **timers**, **memory**, **permissions** and an **outbox**, wrapped around an agent SDK. The brain here is the **Claude Agent SDK** (Claude Code as a library), and it can be swapped out.
 
-- 🌐 **Project website:** [`docs/index.html`](docs/index.html) (published with GitHub Pages)
+- 🌐 **Project website:** https://pranjal101shrivastava.github.io/midterm-assignment/ (source: [`docs/index.html`](docs/index.html))
 - 🎬 **Video walkthrough + demo:** _YouTube link: add after uploading_ (recording script in [DEMO.md](DEMO.md))
 - 🧪 **Tests:** 22 offline tests plus 2 opt-in live tests against Claude: `pytest`
 
