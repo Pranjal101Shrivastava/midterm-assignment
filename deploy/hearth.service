@@ -1,0 +1,24 @@
+# systemd unit: run Hearth on a Linux server without Docker.
+#   sudo cp deploy/hearth.service /etc/systemd/system/ && sudo systemctl enable --now hearth
+#   journalctl -u hearth -f
+[Unit]
+Description=Hearth always-on agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=agent
+WorkingDirectory=/opt/hearth
+EnvironmentFile=/opt/hearth/.env
+ExecStart=/opt/hearth/.venv/bin/hearth run
+Restart=always
+RestartSec=5
+# Stop gracefully: Hearth finishes running turns on SIGTERM.
+KillSignal=SIGTERM
+TimeoutStopSec=60
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/hearth/data /opt/hearth/workspace /home/agent
+
+[Install]
+WantedBy=multi-user.target

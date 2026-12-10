@@ -1,0 +1,13 @@
+# docker compose up -d        then open http://127.0.0.1:8765
+# docker compose exec hearth hearth chat
+services:
+  hearth:
+    build: .
+    restart: unless-stopped          # always on: comes back after crashes and reboots
+    env_file: .env                   # CLAUDE_CODE_OAUTH_TOKEN (or ANTHROPIC_API_KEY), TZ, HEARTH_*
+    ports:
+      - "127.0.0.1:8765:8765"        # only this machine; reach it remotely over ssh -L or Tailscale
+    volumes:
+      - ./data:/app/data
+      - ./workspace:/app/workspace
+      - ./policy.json:/app/policy.json:ro

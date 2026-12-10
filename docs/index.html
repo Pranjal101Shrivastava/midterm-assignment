@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hearth: a minimal always-on agent harness</title>
+<meta name="description" content="An always-on personal agent harness: inbox, timers, memory, permissions and outbox around the Claude Agent SDK.">
+<style>
+  :root { --bg:#fbfaf7; --ink:#1c1b19; --dim:#6b6760; --line:#e6e2da; --card:#ffffff; --accent:#d97706; --accent-soft:#fdf2e3;
+          --code:#f3f1ec; --dark:#14161b; }
+  * { box-sizing:border-box }
+  html { scroll-behavior:smooth }
+  body { margin:0; background:var(--bg); color:var(--ink); font:17px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif }
+  a { color:var(--accent) } code, pre { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:.88em }
+  code { background:var(--code); padding:1px 5px; border-radius:4px }
+  pre { background:var(--dark); color:#e7e5e0; padding:16px 18px; border-radius:10px; overflow:auto; line-height:1.5 }
+  pre code { background:none; padding:0 } .c { color:#8b93a7 }
+  nav { position:sticky; top:0; z-index:5; background:rgba(251,250,247,.92); backdrop-filter:blur(6px); border-bottom:1px solid var(--line) }
+  nav .in { max-width:1080px; margin:0 auto; padding:10px 24px; display:flex; gap:22px; align-items:center; font-size:14px }
+  nav b { margin-right:auto } nav a { color:var(--ink); text-decoration:none } nav a:hover { color:var(--accent) }
+  .wrap { max-width:1080px; margin:0 auto; padding:0 24px }
+  .hero { padding:72px 0 40px }
+  .eyebrow { color:var(--accent); font-weight:600; letter-spacing:.08em; text-transform:uppercase; font-size:13px }
+  h1 { font-size:clamp(34px, 5vw, 54px); line-height:1.08; margin:10px 0 16px; letter-spacing:-.02em }
+  h2 { font-size:30px; letter-spacing:-.01em; margin:0 0 10px } h3 { margin:0 0 6px; font-size:18px }
+  .lede { font-size:20px; color:var(--dim); max-width:760px }
+  .btns { display:flex; gap:12px; flex-wrap:wrap; margin-top:26px }
+  .btn { display:inline-block; padding:11px 18px; border-radius:9px; background:var(--ink); color:#fff; text-decoration:none; font-weight:600; font-size:15px }
+  .btn.alt { background:transparent; color:var(--ink); border:1px solid var(--line) }
+  section { padding:56px 0; border-top:1px solid var(--line) }
+  .sub { color:var(--dim); max-width:760px; margin:0 0 28px }
+  .grid { display:grid; gap:16px } .g5 { grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)) } .g2 { grid-template-columns:1fr 1fr }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 18px 16px }
+  .card .k { display:inline-block; font-size:12px; font-weight:700; color:var(--accent); background:var(--accent-soft); border-radius:99px; padding:2px 10px; margin-bottom:10px }
+  .card p { margin:0; color:var(--dim); font-size:15px } .card code { font-size:.82em }
+  figure { margin:0 } figure img { width:100%; border-radius:12px; border:1px solid var(--line); box-shadow:0 12px 40px rgba(0,0,0,.08) }
+  figcaption { color:var(--dim); font-size:14px; margin-top:8px }
+  .diagram { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px; overflow:auto }
+  .diagram svg { width:100%; min-width:760px; height:auto; display:block }
+  ol.flow { counter-reset:s; list-style:none; padding:0; margin:0; display:grid; gap:10px }
+  ol.flow li { counter-increment:s; display:grid; grid-template-columns:34px 1fr; gap:12px; align-items:start; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px }
+  ol.flow li::before { content:counter(s); width:28px; height:28px; border-radius:50%; background:var(--ink); color:#fff; display:grid; place-items:center; font-size:13px; font-weight:700 }
+  table { border-collapse:collapse; width:100%; font-size:15px; background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden }
+  th, td { text-align:left; padding:10px 14px; border-bottom:1px solid var(--line); vertical-align:top } th { background:var(--code); font-weight:600 }
+  .video { aspect-ratio:16/9; background:var(--dark); border-radius:14px; display:grid; place-items:center; color:#c9c6bf; text-align:center; overflow:hidden }
+  .video iframe { width:100%; height:100%; border:0 }
+  .stats { display:flex; gap:28px; flex-wrap:wrap; margin-top:34px; color:var(--dim); font-size:14px } .stats b { display:block; font-size:26px; color:var(--ink) }
+  footer { padding:40px 0 60px; color:var(--dim); font-size:14px; border-top:1px solid var(--line) }
+  @media (max-width:760px) { .g2 { grid-template-columns:1fr } nav .in a:not(.keep) { display:none } }
+</style>
+</head>
+<body>
+<nav><div class="in"><b>🔥 Hearth</b><a href="#pieces">Pieces</a><a href="#architecture">Architecture</a><a href="#demo">Demo</a><a href="#run">Run it</a><a class="keep" href="https://github.com/Pranjal101Shrivastava/midterm-assignment">GitHub</a></div></nav>
+
+<div class="wrap hero">
+  <div class="eyebrow">Midterm project · Always-on agent harness</div>
+  <h1>An agent that lives on a server, wakes itself up, remembers you, and asks before it acts.</h1>
+  <p class="lede">An agent SDK runs one turn and stops. <b>Hearth</b> is the harness around it that makes it always on: an <b>inbox</b> of things that wake it, <b>timers</b> it sets for itself, <b>memory</b> that outlives every session, <b>permissions</b> with human approval, and an <b>outbox</b> that delivers its messages while you're away. The brain is the <b>Claude Agent SDK</b>, behind an interface any SDK can implement.</p>
+  <div class="btns">
+    <a class="btn" href="https://github.com/Pranjal101Shrivastava/midterm-assignment">View the code</a>
+    <a class="btn alt" href="#demo">Watch the demo</a>
+    <a class="btn alt" href="#run">Run it in 2 minutes</a>
+  </div>
+  <div class="stats"><div><b>5</b>harness pieces</div><div><b>~1.9k</b>lines of Python</div><div><b>1</b>dependency</div><div><b>22 + 2</b>offline + live tests</div><div><b>2</b>engines (Claude, mock)</div></div>
+</div>
+
+<section id="pieces"><div class="wrap">
+  <h2>The five pieces</h2>
+  <p class="sub">Each piece is one small module with one job. They only meet in a shared SQLite database, so you can understand, test and replace each one on its own.</p>
+  <div class="grid g5">
+    <div class="card"><span class="k">Inbox</span><h3>Everything that wakes it</h3><p>A chat message, a timer firing and a webhook all become a row in <code>events</code>. Chat lane (in order, batched) and background lane (parallel, fresh sessions). Atomic claims, retry, crash recovery.</p></div>
+    <div class="card"><span class="k">Timers</span><h3>Acting unprompted</h3><p>One-shot <code>set_timer</code> and cron <code>create_schedule</code>. The scheduler never calls the agent: a due timer writes an inbox row. Missed runs after sleep fire once, not fifty times.</p></div>
+    <div class="card"><span class="k">Memory</span><h3>Outlives sessions</h3><p>Markdown files: <code>MEMORY.md</code> goes into every system prompt, notes hold the details, <code>history/</code> logs every exchange. The chat resumes its SDK session when you come back within the hour.</p></div>
+    <div class="card"><span class="k">Permissions</span><h3>Asks before it acts</h3><p><code>deny &gt; ask &gt; allow</code> rules like <code>Bash(git push*)</code>. An <b>ask</b> pauses the tool call until you approve on your channel. Chained shell commands are never auto-allowed. Everything is audited.</p></div>
+    <div class="card"><span class="k">Outbox</span><h3>Reaches you later</h3><p>Replies, mid-run messages, reminders and approval requests are rows that the right channel delivers. Close the terminal and they wait for you.</p></div>
+  </div>
+</div></section>
+
+<section id="architecture"><div class="wrap">
+  <h2>Architecture</h2>
+  <p class="sub">One code path for "something woke the agent up". Triggers go into the inbox, the worker runs the engine (every tool call gated by permissions, memory in the system prompt), and words come back through the outbox. Timers loop back into the inbox.</p>
+  <div class="diagram">
+  <svg viewBox="0 0 980 392" xmlns="http://www.w3.org/2000/svg" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13">
+    <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6b6760"/></marker></defs>
+    <g stroke="#6b6760" stroke-width="1.6" fill="none" marker-end="url(#a)">
+      <path d="M190,68 C225,68 225,140 248,145"/>
+      <path d="M190,158 C222,158 226,165 248,165"/>
+      <path d="M400,155 H448"/>
+      <path d="M610,155 H658"/>
+      <path d="M730,210 V258"/>
+      <path d="M890,210 V258"/>
+      <path d="M530,260 V192"/>
+      <path d="M455,190 C420,250 260,292 192,292"/>
+      <path d="M730,324 V372 H105 V326" stroke-dasharray="5 4"/>
+      <path d="M960,292 H974 V22 H325 V118" stroke-dasharray="5 4"/>
+      <path d="M20,292 H8 V68 H18"/>
+    </g>
+    <g fill="#fff" stroke="#e6e2da" stroke-width="1.5"><rect x="20" y="40" width="170" height="56" rx="10"/><rect x="20" y="130" width="170" height="56" rx="10"/></g>
+    <g text-anchor="middle" fill="#1c1b19">
+      <text x="105" y="65" font-weight="700">Person</text><text x="105" y="83" fill="#6b6760">terminal · web dashboard</text>
+      <text x="105" y="155" font-weight="700">Webhooks</text><text x="105" y="173" fill="#6b6760">CI · scripts · services</text>
+    </g>
+    <g fill="#fdf2e3" stroke="#d97706" stroke-width="2">
+      <rect x="250" y="120" width="150" height="70" rx="12"/><rect x="450" y="260" width="160" height="64" rx="12"/>
+      <rect x="660" y="260" width="140" height="64" rx="12"/><rect x="820" y="260" width="140" height="64" rx="12"/>
+      <rect x="20" y="260" width="170" height="64" rx="12"/>
+    </g>
+    <rect x="450" y="120" width="160" height="70" rx="12" fill="#1c1b19"/>
+    <rect x="660" y="100" width="300" height="110" rx="12" fill="#fff" stroke="#1c1b19" stroke-width="2"/>
+    <g text-anchor="middle">
+      <text x="325" y="152" font-weight="800" fill="#b45309">INBOX</text><text x="325" y="171" fill="#6b6760">events table</text>
+      <text x="530" y="152" font-weight="800" fill="#fff">WORKER</text><text x="530" y="171" fill="#c9c6bf">chat + background</text>
+      <text x="810" y="127" font-weight="800" fill="#1c1b19">ENGINE · Claude Agent SDK</text>
+      <text x="810" y="150" fill="#6b6760">built-in: Bash, Read, Write, Edit, Grep…</text>
+      <text x="810" y="171" fill="#6b6760">harness tools (in-process MCP):</text>
+      <text x="810" y="190" fill="#6b6760">send_message · set_timer · remember…</text>
+      <text x="530" y="288" font-weight="800" fill="#b45309">MEMORY</text><text x="530" y="306" fill="#6b6760">MEMORY.md · history/</text>
+      <text x="730" y="288" font-weight="800" fill="#b45309">PERMISSIONS</text><text x="730" y="306" fill="#6b6760">allow · ask · deny</text>
+      <text x="890" y="288" font-weight="800" fill="#b45309">TIMERS</text><text x="890" y="306" fill="#6b6760">once · cron</text>
+      <text x="105" y="288" font-weight="800" fill="#b45309">OUTBOX</text><text x="105" y="306" fill="#6b6760">waits for its channel</text>
+    </g>
+    <g fill="#6b6760" font-size="12">
+      <text x="738" y="240">every tool call</text><text x="898" y="240">set_timer</text>
+      <text x="538" y="232">system prompt</text><text x="300" y="250">replies · messages</text>
+      <text x="420" y="366">ask → approval request → you say yes / no</text>
+      <text x="520" y="16">scheduler: a due timer becomes a new inbox row</text>
+      <text x="26" y="226">delivered to you</text>
+    </g>
+  </svg>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Life of a reminder</h2>
+  <p class="sub">"Remind me in 20 minutes to stretch": the one request that touches every piece.</p>
+  <ol class="flow">
+    <li><div>The chat channel writes your message to the <b>inbox</b>. The worker claims it on the chat lane and resumes your conversation's SDK session.</div></li>
+    <li><div>The system prompt carries <b>MEMORY.md</b>, so the agent already knows who you are.</div></li>
+    <li><div>Claude decides to call <code>mcp__hearth__set_timer</code>. The SDK's <code>can_use_tool</code> callback asks the <b>permission</b> gate, which allows it and logs it to the audit table.</div></li>
+    <li><div>The tool writes a row to <b>timers</b>. Claude's reply ("Reminder set for 14:20") goes to the <b>outbox</b> and appears in your chat.</div></li>
+    <li><div>Twenty minutes later, with nobody typing, the scheduler moves the due timer into the <b>inbox</b> on the background lane.</div></li>
+    <li><div>A <b>fresh session</b> runs the timer's self-contained prompt and calls <code>send_message</code>. The reminder lands in the <b>outbox</b> and waits for your channel, even if you closed it.</div></li>
+  </ol>
+</div></section>
+
+<section><div class="wrap grid g2" style="align-items:center">
+  <div>
+    <h2>Plug in any agent SDK</h2>
+    <p class="sub">The harness needs three things from a brain: run a prompt and return text plus a session id, expose the harness tools, and call the permission gate before every tool. The Claude adapter is about 100 lines:</p>
+    <table>
+      <tr><th>Harness</th><th>Claude Agent SDK</th></tr>
+      <tr><td>harness tools</td><td><code>create_sdk_mcp_server</code> + <code>@tool</code></td></tr>
+      <tr><td>permission gate</td><td><code>can_use_tool</code>, <code>allowed_tools=[]</code></td></tr>
+      <tr><td>session memory</td><td><code>resume=session_id</code></td></tr>
+      <tr><td>system prompt</td><td><code>claude_code</code> preset + append</td></tr>
+    </table>
+    <p class="sub" style="margin-top:14px">A scripted <code>mock</code> engine drives the same tools through the same gate. It powers the tests and the free demo, and it shows the harness doesn't care what the brain is.</p>
+  </div>
+  <figure><img src="img/dashboard.jpg" alt="The Hearth web dashboard: chat, approvals, webhook, and inbox/outbox/timers/memory/audit tabs"><figcaption>The web channel: chat with the agent, approve or deny actions, and watch the inbox, outbox, timers, memory and audit log update live.</figcaption></figure>
+</div></section>
+
+<section id="demo"><div class="wrap">
+  <h2>Video walkthrough &amp; demo</h2>
+  <p class="sub">A full tour of the code, then the agent running live: inbox and outbox, a timer firing on its own, memory across sessions, approvals, and crash recovery.</p>
+  <div class="video" id="video"><div><div style="font-size:42px">▶</div>Video coming soon: the YouTube link goes here.</div></div>
+</div></section>
+
+<section id="run"><div class="wrap">
+  <h2>Run it</h2>
+  <pre><code>git clone https://github.com/Pranjal101Shrivastava/midterm-assignment.git && cd midterm-assignment
+python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
+
+<span class="c"># offline and free: the scripted brain</span>
+.venv/bin/hearth run --engine mock      <span class="c"># daemon + dashboard on http://127.0.0.1:8765</span>
+.venv/bin/hearth chat                   <span class="c"># second terminal</span>
+
+<span class="c"># the real agent: Claude through the Agent SDK</span>
+claude setup-token                      <span class="c"># once; put it in .env as CLAUDE_CODE_OAUTH_TOKEN</span>
+.venv/bin/hearth run
+
+<span class="c"># always on, on a server</span>
+docker compose up -d                    <span class="c"># restart: unless-stopped, state in volumes</span>
+
+<span class="c"># the narrated 10-step demo, and the tests</span>
+./scripts/demo.sh
+.venv/bin/pytest</code></pre>
+  <p class="sub">In the chat, try: <code>remember that I prefer short answers</code> · <code>remind me in 1 minute to stretch</code> · <code>every day at 08:00 send me a CS fact</code> · <code>run `git push origin main`</code> → <code>/approve 1</code></p>
+</div></section>
+
+<footer><div class="wrap">Hearth: a midterm project on always-on agent harnesses. Architecture inspired by the Neural Breakdown video and <a href="https://github.com/avbiswas/neural-agent">avbiswas/neural-agent</a>; independent implementation. <a href="https://github.com/Pranjal101Shrivastava/midterm-assignment">Source on GitHub</a>.</div></footer>
+<script>
+  // Put the YouTube video id here once it's uploaded, e.g. "dQw4w9WgXcQ".
+  const YOUTUBE_ID = "";
+  if (YOUTUBE_ID) document.getElementById("video").innerHTML =
+    `<iframe src="https://www.youtube-nocookie.com/embed/${YOUTUBE_ID}" title="Hearth demo" allowfullscreen></iframe>`;
+</script>
+</body>
+</html>

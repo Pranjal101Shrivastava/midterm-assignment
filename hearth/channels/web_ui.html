@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hearth · always-on agent</title>
+<style>
+  :root { --bg:#0f1115; --panel:#171a21; --line:#262b36; --text:#e6e8ee; --dim:#8b93a7; --accent:#f59e0b;
+          --you:#1e3a5f; --agent:#1f2430; --ok:#22c55e; --bad:#ef4444; --warn:#eab308; }
+  * { box-sizing:border-box }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; background:var(--bg); color:var(--text) }
+  header { display:flex; align-items:center; gap:12px; padding:12px 20px; border-bottom:1px solid var(--line) }
+  header h1 { font-size:16px; margin:0 } header .dot { width:10px; height:10px; border-radius:50%; background:var(--dim) }
+  header .dot.up { background:var(--ok); box-shadow:0 0 8px var(--ok) } header .meta { color:var(--dim); font-size:12px }
+  main { display:grid; grid-template-columns: minmax(340px, 1fr) minmax(420px, 1.25fr); gap:16px; padding:16px 20px; height:calc(100vh - 50px) }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; display:flex; flex-direction:column; min-height:0 }
+  .panel h2 { font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--dim); margin:0; padding:10px 14px; border-bottom:1px solid var(--line) }
+  #chat { flex:1; overflow:auto; padding:14px; display:flex; flex-direction:column; gap:8px }
+  .msg { max-width:85%; padding:8px 12px; border-radius:10px; white-space:pre-wrap; word-wrap:break-word }
+  .msg.you { align-self:flex-end; background:var(--you) } .msg.agent { align-self:flex-start; background:var(--agent) }
+  .msg .tag { display:block; font-size:11px; color:var(--dim); margin-bottom:2px }
+  .msg.approval { border:1px solid var(--warn) } .msg.error { border:1px solid var(--bad) } .msg.message { border-left:3px solid var(--accent) }
+  form { display:flex; gap:8px; padding:12px; border-top:1px solid var(--line) }
+  input[type=text] { flex:1; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:9px 12px; font:inherit }
+  button { background:var(--accent); color:#111; border:0; border-radius:8px; padding:8px 14px; font:inherit; font-weight:600; cursor:pointer }
+  button.ghost { background:transparent; color:var(--text); border:1px solid var(--line) } button.no { background:var(--bad); color:#fff }
+  .right { display:grid; grid-template-rows:auto auto 1fr; gap:16px; min-height:0 }
+  .tabs { display:flex; gap:4px; padding:8px 10px 0; border-bottom:1px solid var(--line) }
+  .tabs button { background:transparent; color:var(--dim); border-radius:6px 6px 0 0; padding:6px 10px; font-weight:500 }
+  .tabs button.on { color:var(--text); background:var(--bg) }
+  .scroll { overflow:auto; flex:1; min-height:0 }
+  table { width:100%; border-collapse:collapse; font-size:12.5px } td, th { text-align:left; padding:6px 10px; border-bottom:1px solid var(--line); vertical-align:top }
+  th { color:var(--dim); font-weight:500 } td.mono, pre { font-family:ui-monospace, SFMono-Regular, Menlo, monospace }
+  pre { margin:0; padding:12px 14px; white-space:pre-wrap; font-size:12.5px }
+  .pill { display:inline-block; padding:1px 8px; border-radius:99px; font-size:11px; background:var(--line) }
+  .pending { color:var(--warn) } .processing { color:var(--accent) } .done, .sent, .approved, .fired { color:var(--ok) } .failed, .denied, .expired, .cancelled { color:var(--bad) }
+  .approval-card { padding:10px 14px; border-bottom:1px solid var(--line); display:flex; gap:10px; align-items:center }
+  .approval-card .what { flex:1 } .empty { color:var(--dim); padding:10px 14px }
+  @media (max-width: 900px) { main { grid-template-columns:1fr; height:auto } #chat { min-height:50vh } }
+</style>
+</head>
+<body>
+<header>
+  <span class="dot" id="dot"></span><h1>Hearth</h1>
+  <span class="meta" id="meta">connecting…</span>
+</header>
+<main>
+  <section class="panel">
+    <h2>Chat · channel "web"</h2>
+    <div id="chat"></div>
+    <form id="say"><input type="text" id="text" placeholder="Message the agent… (try: remind me in 1 minute to stretch)" autocomplete="off"><button>Send</button></form>
+  </section>
+  <section class="right">
+    <div class="panel"><h2>Approvals · waiting on you</h2><div id="approvals"></div></div>
+    <div class="panel"><h2>Webhook · wake the agent from outside</h2>
+      <form id="hook"><input type="text" id="hooktext" placeholder='e.g. "CI failed on main: test_login"' autocomplete="off"><button class="ghost">POST /api/webhook</button></form></div>
+    <div class="panel">
+      <div class="tabs" id="tabs"></div>
+      <div class="scroll" id="view"></div>
+    </div>
+  </section>
+</main>
+<script>
+const token = new URLSearchParams(location.search).get("token");
+const q = token ? `?token=${encodeURIComponent(token)}` : "";
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const when = t => t ? new Date(t.replace(" ", "T") + "Z").toLocaleTimeString() : "";
+const pill = s => `<span class="pill ${esc(s)}">${esc(s)}</span>`;
+let data = null, tab = "inbox", lastChat = "";
+const TABS = {
+  inbox: d => table(["#","source","lane","status","text","reply"], d.inbox.map(e => [e.id, e.source, e.lane, pill(e.status), esc(e.text), esc(e.reply)])),
+  outbox: d => table(["#","channel","kind","status","text"], d.outbox.map(o => [o.id, o.channel, o.kind, pill(o.status), esc(o.text)])),
+  timers: d => table(["#","next (local)","repeats","status","fired","prompt",""], d.timers.map(t => [t.id, t.status === "pending" ? when(t.due_at) : "", esc(t.cron || "once"), pill(t.status), t.fired, esc(t.prompt),
+      t.status === "pending" ? `<button class="ghost" onclick="post('/api/timers/${t.id}/cancel',{})">cancel</button>` : ""])),
+  memory: d => `<pre>${esc(d.memory)}</pre>`,
+  audit: d => table(["time","event","kind","detail"], d.audit.map(a => [when(a.at), a.event_id ?? "", a.kind, `<span class="mono">${esc(a.detail)}</span>`])),
+};
+function table(head, body) {
+  if (!body.length) return `<div class="empty">nothing yet</div>`;
+  return `<table><tr>${head.map(h => `<th>${h}</th>`).join("")}</tr>${body.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</table>`;
+}
+function render() {
+  const up = data.heartbeat && data.heartbeat !== "stopped" && (Date.now() - new Date(data.heartbeat.replace(" ","T")+"Z")) < 10000;
+  document.getElementById("dot").className = "dot" + (up ? " up" : "");
+  document.getElementById("meta").textContent = up ? `daemon up · engine: ${data.engine}` : "daemon not running: messages will wait in the inbox";
+  const chatHtml = data.transcript.map(m => `<div class="msg ${m.who} ${esc(m.kind || "")}"><span class="tag">${m.who === "you" ? "you" : "agent · " + esc(m.kind)} · ${when(m.at)}</span>${esc(m.text)}</div>`).join("") || `<div class="empty">Say hi. Messages go into the inbox; replies come back through the outbox.</div>`;
+  if (chatHtml !== lastChat) { const c = document.getElementById("chat"); c.innerHTML = chatHtml; c.scrollTop = c.scrollHeight; lastChat = chatHtml; }
+  const pending = data.approvals.filter(a => a.status === "pending");
+  document.getElementById("approvals").innerHTML = pending.length ? pending.map(a => `<div class="approval-card"><span class="what"><b>#${a.id}</b> ${esc(a.summary)}</span>
+      <button onclick="post('/api/approvals/${a.id}',{approve:true})">Approve</button><button class="no" onclick="post('/api/approvals/${a.id}',{approve:false})">Deny</button></div>`).join("")
+    : `<div class="empty">No pending approvals. ${data.approvals.slice(0,3).map(a => `#${a.id} ${pill(a.status)}`).join(" ")}</div>`;
+  document.getElementById("tabs").innerHTML = Object.keys(TABS).map(k => `<button class="${k === tab ? "on" : ""}" onclick="tab='${k}';render()">${k}</button>`).join("");
+  document.getElementById("view").innerHTML = TABS[tab](data);
+}
+async function refresh() {
+  try { data = await (await fetch("/api/state" + q)).json(); render(); } catch (e) { document.getElementById("meta").textContent = "can't reach the harness"; }
+}
+async function post(path, body) {
+  await fetch(path + q, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+  refresh();
+}
+document.getElementById("say").onsubmit = e => { e.preventDefault(); const t = document.getElementById("text"); if (t.value.trim()) post("/api/say", {text:t.value}); t.value = ""; };
+document.getElementById("hook").onsubmit = e => { e.preventDefault(); const t = document.getElementById("hooktext"); if (t.value.trim()) post("/api/webhook", {text:t.value, source:"dashboard"}); t.value = ""; };
+refresh(); setInterval(refresh, 1000);
+</script>
+</body>
+</html>

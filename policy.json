@@ -1,0 +1,43 @@
+{
+  "default": "ask",
+  "deny": [
+    "Bash(sudo *)",
+    "Bash(rm -rf /*)",
+    "Bash(*shutdown*)",
+    "Bash(*mkfs*)",
+    "Read(*.env)",
+    "Read(*/.ssh/*)",
+    "Write(/*)",
+    "Edit(/*)"
+  ],
+  "ask": [
+    "Bash(git push*)",
+    "Bash(curl *)",
+    "Bash(wget *)",
+    "Bash(rm *)",
+    "Bash(pip install*)",
+    "Bash(npm install*)",
+    "WebFetch"
+  ],
+  "allow": [
+    "mcp__hearth__*",
+    "Read",
+    "Glob",
+    "Grep",
+    "WebSearch",
+    "Bash(ls*)",
+    "Bash(pwd)",
+    "Bash(date*)",
+    "Bash(echo *)",
+    "Bash(cat *)",
+    "Bash(df -h*)",
+    "Bash(uptime)",
+    "Bash(git status*)",
+    "Bash(git log*)",
+    "Bash(git diff*)",
+    "Write(notes/*)",
+    "Edit(notes/*)",
+    "Write(memory/*)",
+    "Edit(memory/*)"
+  ]
+}
